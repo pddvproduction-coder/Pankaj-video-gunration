@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pankaj Video</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0b0b10;color:#f5f5f7;min-height:100dvh}
+.wrap{max-width:640px;margin:0 auto;padding:16px 14px 110px}
+h1{font-size:20px;font-weight:700;padding:6px 2px 14px}
+h1 span{color:#ff5c39}
+label{display:block;font-size:13px;color:#a7a7b3;margin:16px 2px 8px}
+textarea,input[type=text],input[type=number],select{width:100%;background:#17171f;border:1px solid #2a2a35;border-radius:14px;color:#fff;font-size:16px;padding:14px;outline:none}
+textarea{min-height:110px;resize:vertical;line-height:1.5}
+textarea:focus,input:focus,select:focus{border-color:#ff5c39}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:11px 16px;border-radius:999px;background:#17171f;border:1px solid #2a2a35;color:#ddd;font-size:15px;cursor:pointer;min-height:46px}
+.chip.on{background:#ff5c39;border-color:#ff5c39;color:#fff;font-weight:700}
+.upload{border:1.5px dashed #3a3a48;border-radius:14px;padding:18px;text-align:center;color:#a7a7b3;font-size:15px;cursor:pointer;background:#121218}
+.upload:active{border-color:#ff5c39}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid #2a2a35}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.switch{display:flex;align-items:center;justify-content:space-between;background:#17171f;border:1px solid #2a2a35;border-radius:14px;padding:14px;font-size:15px;margin-top:16px;cursor:pointer}
+.switch input{width:22px;height:22px;accent-color:#ff5c39}
+details{margin-top:18px}
+summary{color:#a7a7b3;font-size:14px;cursor:pointer;padding:8px 2px}
+#out{margin-top:20px;display:none}
+#out video{width:100%;border-radius:16px;background:#000}
+.dl{display:block;text-align:center;margin-top:12px;background:#1fbf75;color:#fff;font-weight:700;font-size:17px;padding:16px;border-radius:14px;text-decoration:none}
+#status{margin-top:16px;font-size:15px;color:#ffd166;min-height:22px;text-align:center;line-height:1.5}
+.bar{height:8px;background:#22222c;border-radius:99px;overflow:hidden;margin-top:10px;display:none}
+.bar i{display:block;height:100%;width:0;background:#ff5c39;transition:width .5s}
+.genbar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#0b0b10 35%)}
+.genbar .in{max-width:640px;margin:0 auto}
+#gen{width:100%;padding:18px;border:0;border-radius:16px;background:#ff5c39;color:#fff;font-size:19px;font-weight:800;cursor:pointer;min-height:60px}
+#gen:disabled{opacity:.45}
+.small{font-size:12.5px;color:#777784;margin-top:8px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Pankaj <span>Video</span></h1>
+
+<label>वीडियो में क्या होगा? यहाँ लिखो</label>
+<textarea id="prompt" placeholder="जैसे: एक छोटा लड़का गाँव में बड़े बरगद के पेड़ के नीचे खेल रहा है, दोस्त हँस रहे हैं, 3D कार्टून स्टाइल"></textarea>
+
+<label>फोटो रेफरेंस (चाहो तो)</label>
+<div class="upload" id="upBox">📷 फोटो चुनो — कैरेक्टर ऐसा ही दिखेगा</div>
+<input type="file" id="imgIn" accept="image/*" multiple hidden>
+<div class="thumbs" id="thumbs"></div>
+
+<label>वीडियो कितना लंबा?</label>
+<div class="chips" id="dur">
+<button class="chip" data-v="5">5 सेकंड</button>
+<button class="chip on" data-v="15">15 सेकंड</button>
+<button class="chip" data-v="30">30 सेकंड</button>
+<button class="chip" data-v="60">1 मिनट</button>
+</div>
+
+<label>आकार</label>
+<div class="chips" id="asp">
+<button class="chip on" data-v="9:16 Shorts/TikTok">9:16 खड़ा (Reel)</button>
+<button class="chip" data-v="16:9 Landscape">16:9 लेटा (YouTube)</button>
+<button class="chip" data-v="1:1 Square">1:1 चौकोर</button>
+</div>
+
+<label>कैमरा</label>
+<div class="chips" id="cam">
+<button class="chip on" data-v="Auto">ऑटो</button>
+<button class="chip" data-v="Slow Dolly Push-In">धीरे पास जाए</button>
+<button class="chip" data-v="Smooth Pan / Tracking">साथ-साथ चले</button>
+<button class="chip" data-v="Aerial Drone">ऊपर से</button>
+<button class="chip" data-v="Handheld Action">हाथ वाला</button>
+<button class="chip" data-v="Static Tripod">स्थिर</button>
+</div>
+
+<label>स्टाइल</label>
+<div class="chips" id="style">
+<button class="chip on" data-v="3D cartoon animation style, cute characters, bright colours, smooth motion">3D कार्टून</button>
+<button class="chip" data-v="2D cartoon animation style, bright colours">2D कार्टून</button>
+<button class="chip" data-v="realistic cinematic film style, natural light">असली जैसा</button>
+<button class="chip" data-v="anime style, vibrant">एनिमे</button>
+</div>
+
+<label>डायलॉग / आवाज़ (चाहो तो लिखो)</label>
+<textarea id="dialogue" style="min-height:64px" placeholder="जैसे: दोस्तों, आज मैं आपको एक मज़ेदार कहानी सुनाऊँगा"></textarea>
+<div class="row">
+<div><label>आवाज़</label>
+<select id="voice"><option value="hi">हिंदी</option><option value="en">English</option></select></div>
+<div><label>या अपनी ऑडियो फाइल</label>
+<div class="upload" id="auBox" style="padding:13px">🎵 ऑडियो चुनो</div>
+<input type="file" id="auIn" accept="audio/*" hidden></div>
+</div>
+<p class="small" id="auName"></p>
+
+<label class="switch">मुँह हिले (Lip Sync)<input type="checkbox" id="lip"></label>
+
+<details>
+<summary>और विकल्प</summary>
+<label>क्या नहीं दिखना चाहिए</label>
+<input type="text" id="neg" value="blurry, deformed, ugly, dark, text, watermark, extra fingers, changing face">
+<div class="row">
+<div><label>Seed (खाली = हर बार नया)</label><input type="number" id="seed" placeholder="जैसे 42"></div>
+<div><label>क्वालिटी</label>
+<select id="qual"><option value="fast">तेज़</option><option value="best">सबसे अच्छी (धीमी)</option></select></div>
+</div>
+</details>
+
+<div id="status"></div>
+<div class="bar" id="bar"><i id="barIn"></i></div>
+
+<div id="out">
+<video id="vid" controls playsinline></video>
+<a class="dl" id="dl" download="pankaj-video.mp4">⬇ वीडियो डाउनलोड करो</a>
+</div>
+</div>
+
+<div class="genbar"><div class="in">
+<button id="gen">🎬 वीडियो बनाओ</button>
+</div></div>
+
+<script>
+const API="https://rithy1331-aether-video.hf.space";
+const $=id=>document.getElementById(id);
+let images=[],audioFile=null;
+function chips(id){const el=$(id);el.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;el.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on")});return()=>el.querySelector(".on").dataset.v}
+const getDur=chips("dur"),getAsp=chips("asp"),getCam=chips("cam"),getStyle=chips("style");
+$("upBox").onclick=()=>$("imgIn").click();
+$("imgIn").onchange=e=>{images=[...e.target.files];$("thumbs").innerHTML="";images.forEach(f=>{const i=document.createElement("img");i.src=URL.createObjectURL(f);$("thumbs").appendChild(i)});if(images.length)$("upBox").textContent="📷 "+images.length+" फोटो चुनी — बदलने के लिए फिर दबाओ"};
+$("auBox").onclick=()=>$("auIn").click();
+$("auIn").onchange=e=>{audioFile=e.target.files[0]||null;$("auName").textContent=audioFile?"ऑडियो: "+audioFile.name+" — यह आवाज़ वीडियो में जुड़ जाएगी":""};
+function status(t,p){$("status").textContent=t;if(p!=null){$("bar").style.display="block";$("barIn").style.width=p+"%"}else $("bar").style.display="none"}
+async function uploadImage(f){const fd=new FormData();fd.append("files",f);const r=await fetch(API+"/gradio_api/upload",{method:"POST",body:fd});if(!r.ok)throw new Error("upload");const j=await r.json();return j[0]}
+async function callApi(name,data){
+ const r=await fetch(API+"/gradio_api/call/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data})});
+ if(!r.ok)throw new Error("call "+r.status);
+ const {event_id}=await r.json();
+ const res=await fetch(API+"/gradio_api/call/"+name+"/"+event_id);
+ const txt=await res.text();
+ let last=null;
+ for(const block of txt.split("\n\n")){
+   if(block.includes("event: complete")){const m=block.match(/data: (.*)/s);if(m)last=JSON.parse(m[1])}
+   if(block.includes("event: error")){const m=block.match(/data: (.*)/s);throw new Error(m?m[1]:"error")}
+ }
+ if(!last)throw new Error("no result");
+ return last;
+}
+async function makeClip(prompt,seconds,seed,imgPath){
+ const durLabel={5:"5s (1 shot)",10:"10s (2 shots)",15:"15s (3 shots)",20:"20s (4 shots)"}[seconds];
+ const engine=$("qual").value==="best"?"Cinema 13B (Best Quality — 6.5× larger)":"Fast 2B (Quick Drafts — ~16s/shot)";
+ const neg=$("neg").value,asp=getAsp(),cam=getCam();
+ let out;
+ if(imgPath){
+   out=await callApi("generate_image_to_video",[{path:imgPath,meta:{_type:"gradio.FileData"}},prompt,neg,durLabel,asp,engine,true,cam,"Auto",false,false,seed,8,1.0]);
+ }else{
+   out=await callApi("generate_text_to_video",[prompt,neg,durLabel,"Continuous (Multi-Frame Overlap Chaining)",asp,engine,true,cam,"Auto",false,false,seed,8,1.0]);
+ }
+ const v=out.find(o=>o&&o.url);
+ if(!v)throw new Error("video nahi mila");
+ return v.url;
+}
+function speak(text){
+ try{const u=new SpeechSynthesisUtterance(text);u.lang=$("voice").value==="hi"?"hi-IN":"en-IN";u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+}
+async function joinWithAudio(urls){
+ // clips ko ek ke baad ek canvas par chalakar ek video record karo; apni audio ho to saath jodo
+ const first=document.createElement("video");first.crossOrigin="anonymous";first.src=urls[0];first.muted=true;
+ await new Promise((res,rej)=>{first.onloadedmetadata=res;first.onerror=rej});
+ const W=first.videoWidth||448,H=first.videoHeight||768;
+ const cv=document.createElement("canvas");cv.width=W;cv.height=H;
+ const ctx=cv.getContext("2d");
+ const stream=cv.captureStream(24);
+ let actx=null;
+ if(audioFile){
+   actx=new (window.AudioContext||window.webkitAudioContext)();
+   const buf=await actx.decodeAudioData(await audioFile.arrayBuffer());
+   const src=actx.createBufferSource();src.buffer=buf;src.loop=true;
+   const dest=actx.createMediaStreamDestination();src.connect(dest);
+   dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+   src.start();
+ }
+ const mime=MediaRecorder.isTypeSupported("video/mp4")?"video/mp4":"video/webm";
+ const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000});
+ const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+ const done=new Promise(r=>rec.onstop=r);
+ rec.start(500);
+ for(const u of urls){
+   const v=document.createElement("video");v.crossOrigin="anonymous";v.src=u;v.muted=true;v.playsInline=true;
+   await new Promise((res,rej)=>{v.oncanplay=res;v.onerror=rej});
+   await v.play();
+   await new Promise(res=>{
+     const draw=()=>{ctx.drawImage(v,0,0,W,H);if(!v.ended)requestAnimationFrame(draw);else res()};
+     draw();v.onended=res;
+   });
+ }
+ rec.stop();await done;
+ if(actx)actx.close();
+ return {blob:new Blob(chunks,{type:mime}),ext:mime.includes("mp4")?"mp4":"webm"};
+}
+$("gen").onclick=async()=>{
+ const p=$("prompt").value.trim();
+ if(!p){status("पहले लिखो कि वीडियो में क्या होगा");return}
+ $("gen").disabled=true;$("out").style.display="none";
+ try{
+  const total=parseInt(getDur());
+  const seedVal=$("seed").value?parseInt($("seed").value):Math.floor(Math.random()*100000);
+  let imgPath=null;
+  if(images.length){status("फोटो भेज रहा हूँ…",5);imgPath=await uploadImage(images[0])}
+  const full=p+". "+getStyle()+($("lip").checked?". The character speaks the dialogue, mouth moving in sync":"");
+  // lambe video ke liye hisso me banao, phir jodo
+  const parts=[];let left=total;
+  while(left>0){const s=left>=15?15:left;parts.push(s);left-=s}
+  const urls=[];
+  for(let i=0;i<parts.length;i++){
+    status("वीडियो बन रहा है… "+(parts.length>1?("हिस्सा "+(i+1)+"/"+parts.length+" — "):"")+"थोड़ा समय लगेगा, पेज बंद मत करो",10+Math.round(75*i/parts.length));
+    urls.push(await makeClip(full,parts[i],seedVal+i,imgPath));
+  }
+  let finalUrl=urls[0],ext="mp4";
+  if(urls.length>1||audioFile){
+    status("वीडियो जोड़ रहा हूँ…",90);
+    const j=await joinWithAudio(urls);
+    finalUrl=URL.createObjectURL(j.blob);ext=j.ext;
+  }
+  const vid=$("vid");vid.src=finalUrl;
+  const dl=$("dl");dl.href=finalUrl;dl.download="pankaj-video."+ext;
+  $("out").style.display="block";
+  status("✅ वीडियो तैयार है!",100);
+  const d=$("dialogue").value.trim();
+  if(d&&!audioFile){vid.onplay=()=>speak(d)}
+  $("out").scrollIntoView({behavior:"smooth"});
+ }catch(e){
+  console.error(e);
+  status("अभी वीडियो नहीं बन पाया। थोड़ी देर बाद फिर कोशिश करो, या छोटा समय चुनकर देखो।");
+ }
+ $("gen").disabled=false;
+};
+</script>
+</body>
+</html>
