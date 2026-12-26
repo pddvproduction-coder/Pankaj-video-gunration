@@ -1,0 +1,9 @@
+-r requirements.txt
+# Sirf tab chahiye jab apna NVIDIA GPU ho (local Wan2.1 generation).
+# Bina GPU ke ye install mat karo, Colab notebook wala rasta istemal karo.
+torch
+diffusers>=0.32
+transformers
+accelerate
+sentencepiece
+ftfy
