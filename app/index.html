@@ -43,6 +43,10 @@ summary{color:#a7a7b3;font-size:14px;cursor:pointer;padding:8px 2px}
 <div class="wrap">
 <h1>Pankaj <span>Video</span></h1>
 
+<label>तुम्हारी फ्री key (चाहो तो — इससे वीडियो ज़्यादा और लंबे बनेंगे)</label>
+<input type="password" id="agnesKey" placeholder="अपनी key यहाँ paste करो" autocomplete="off">
+<p class="small">Key सिर्फ तुम्हारे फोन में रहेगी, कहीं नहीं जाएगी। Key न हो तो भी वीडियो बनेगा।</p>
+
 <label>वीडियो में क्या होगा? यहाँ लिखो</label>
 <textarea id="prompt" placeholder="जैसे: एक छोटा लड़का गाँव में बड़े बरगद के पेड़ के नीचे खेल रहा है, दोस्त हँस रहे हैं, 3D कार्टून स्टाइल"></textarea>
 
@@ -195,7 +199,7 @@ async function svcLTX(o){
 // Service 2: Aether (text + image, 15s tak ek clip)
 async function svcAether(o){
  const api="https://rithy1331-aether-video.hf.space";
- const durLabel={5:"5s (1 shot)",10:"10s (2 shots)",15:"15s (3 shots)",20:"20s (4 shots)"}[Math.min(15,o.seconds)];
+ const durLabel={5:"5s (1 shot)",10:"10s (2 shots)",15:"15s (3 shots)"}[o.seconds<=5?5:o.seconds<=10?10:15];
  const aspLabel={"9:16":"9:16 Shorts/TikTok","16:9":"16:9 Landscape","1:1":"1:1 Square"}[o.asp];
  const engine=o.best?"Cinema 13B (Best Quality — 6.5× larger)":"Fast 2B (Quick Drafts — ~16s/shot)";
  let out;
@@ -220,7 +224,35 @@ async function svcWan(o){
  if(!url)throw new Error("video nahi mila");
  return url;
 }
-const SERVICES=[svcLTX,svcAether,svcWan];
+// Service 0: Agnes (tumhari apni free key se — key sirf is phone me rehti hai)
+async function svcAgnes(o){
+ const key=($("agnesKey").value||"").trim();
+ if(!key)throw new Error("key nahi hai");
+ if(o.imgFile)throw new Error("photo ke saath dusri service chalegi");
+ const sec=Math.max(4,Math.min(12,o.seconds));
+ const r=await fetch("https://apihub.agnes-ai.com/v1/videos",{method:"POST",
+  headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+  body:JSON.stringify({model:"agnes-video-2.5-flash",prompt:o.prompt,mode:"text",seconds:String(sec),size:"720P",aspect_ratio:o.asp,seed:o.seed,n:1})});
+ if(!r.ok)throw new Error("agnes "+r.status);
+ const j=await r.json();
+ if(!j.video_id)throw new Error("agnes video_id nahi mila");
+ const t0=Date.now();
+ while(Date.now()-t0<10*60*1000){
+  await sleep(5000);
+  if(o.onTick)o.onTick(Math.round((Date.now()-t0)/1000));
+  const pr=await fetch("https://apihub.agnes-ai.com/agnesapi?video_id="+encodeURIComponent(j.video_id)+"&model_name=agnes-video-2.5-flash",
+   {headers:{"Authorization":"Bearer "+key}});
+  if(!pr.ok)continue;
+  const pj=await pr.json();
+  if(pj.status==="completed"&&pj.url)return pj.url;
+  if(pj.status==="failed")throw new Error("agnes failed");
+ }
+ throw new Error("agnes timeout");
+}
+const SERVICES=[svcAgnes,svcLTX,svcAether,svcWan];
+// key phone me hi save rahegi
+try{$("agnesKey").value=localStorage.getItem("pankajVideoKey")||""}catch(e){}
+$("agnesKey").addEventListener("input",()=>{try{localStorage.setItem("pankajVideoKey",$("agnesKey").value.trim())}catch(e){}});
 async function makeClip(o){
  let lastErr=null;
  for(let round=0;round<3;round++){
@@ -285,8 +317,9 @@ $("gen").onclick=async()=>{
   const cam=getCam();
   const full=p+". "+getStyle()+(cam?". "+cam:"")+($("lip").checked?". The character speaks the dialogue, mouth moving in sync":"")+". No text, no watermark.";
   // lambe video ke liye 5-5 second ke hisse, phir jodkar ek video
+  const partSize=($("agnesKey").value||"").trim()&&!images.length?12:5;
   const parts=[];let left=total;
-  while(left>0){const s=Math.min(5,left);parts.push(s);left-=s}
+  while(left>0){const s=Math.min(partSize,left);parts.push(s);left-=s}
   // saare hisse ek saath banao — isse lamba video bhi jaldi banta hai
   setBase("🎬 वीडियो बन रहा है… "+(parts.length>1?(parts.length+" हिस्से एक साथ — "):"")+"पेज बंद मत करो");
   status($("status").dataset.base,10);
