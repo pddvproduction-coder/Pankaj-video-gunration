@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+data/clips/*
+data/photos/*
+data/output/*
+!data/.gitkeep
+.pytest_cache/
