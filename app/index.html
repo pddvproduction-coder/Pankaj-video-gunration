@@ -53,27 +53,27 @@ summary{color:#a7a7b3;font-size:14px;cursor:pointer;padding:8px 2px}
 
 <label>वीडियो कितना लंबा?</label>
 <div class="chips" id="dur">
-<button class="chip" data-v="5">5 सेकंड</button>
-<button class="chip on" data-v="15">15 सेकंड</button>
+<button class="chip on" data-v="5">5 सेकंड ⚡ सबसे तेज़</button>
+<button class="chip" data-v="15">15 सेकंड</button>
 <button class="chip" data-v="30">30 सेकंड</button>
 <button class="chip" data-v="60">1 मिनट</button>
 </div>
 
 <label>आकार</label>
 <div class="chips" id="asp">
-<button class="chip on" data-v="9:16 Shorts/TikTok">9:16 खड़ा (Reel)</button>
-<button class="chip" data-v="16:9 Landscape">16:9 लेटा (YouTube)</button>
-<button class="chip" data-v="1:1 Square">1:1 चौकोर</button>
+<button class="chip on" data-v="9:16">9:16 खड़ा (Reel)</button>
+<button class="chip" data-v="16:9">16:9 लेटा (YouTube)</button>
+<button class="chip" data-v="1:1">1:1 चौकोर</button>
 </div>
 
 <label>कैमरा</label>
 <div class="chips" id="cam">
-<button class="chip on" data-v="Auto">ऑटो</button>
-<button class="chip" data-v="Slow Dolly Push-In">धीरे पास जाए</button>
-<button class="chip" data-v="Smooth Pan / Tracking">साथ-साथ चले</button>
-<button class="chip" data-v="Aerial Drone">ऊपर से</button>
-<button class="chip" data-v="Handheld Action">हाथ वाला</button>
-<button class="chip" data-v="Static Tripod">स्थिर</button>
+<button class="chip on" data-v="">ऑटो</button>
+<button class="chip" data-v="camera slowly pushes in">धीरे पास जाए</button>
+<button class="chip" data-v="camera tracks alongside the subject">साथ-साथ चले</button>
+<button class="chip" data-v="aerial drone shot from above">ऊपर से</button>
+<button class="chip" data-v="handheld camera, natural shake">हाथ वाला</button>
+<button class="chip" data-v="static tripod shot">स्थिर</button>
 </div>
 
 <label>स्टाइल</label>
@@ -122,7 +122,6 @@ summary{color:#a7a7b3;font-size:14px;cursor:pointer;padding:8px 2px}
 </div></div>
 
 <script>
-const API="https://rithy1331-aether-video.hf.space";
 const $=id=>document.getElementById(id);
 let images=[],audioFile=null;
 function chips(id){const el=$(id);el.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;el.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on")});return()=>el.querySelector(".on").dataset.v}
@@ -131,41 +130,111 @@ $("upBox").onclick=()=>$("imgIn").click();
 $("imgIn").onchange=e=>{images=[...e.target.files];$("thumbs").innerHTML="";images.forEach(f=>{const i=document.createElement("img");i.src=URL.createObjectURL(f);$("thumbs").appendChild(i)});if(images.length)$("upBox").textContent="📷 "+images.length+" फोटो चुनी — बदलने के लिए फिर दबाओ"};
 $("auBox").onclick=()=>$("auIn").click();
 $("auIn").onchange=e=>{audioFile=e.target.files[0]||null;$("auName").textContent=audioFile?"ऑडियो: "+audioFile.name+" — यह आवाज़ वीडियो में जुड़ जाएगी":""};
-function status(t,p){$("status").textContent=t;if(p!=null){$("bar").style.display="block";$("barIn").style.width=p+"%"}else $("bar").style.display="none"}
-async function uploadImage(f){const fd=new FormData();fd.append("files",f);const r=await fetch(API+"/gradio_api/upload",{method:"POST",body:fd});if(!r.ok)throw new Error("upload");const j=await r.json();return j[0]}
-async function callApi(name,data){
- const r=await fetch(API+"/gradio_api/call/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data})});
+function status(t,p){$("status").textContent=t;if(p!=null){$("bar").style.display="block";$("barIn").style.width=Math.min(99,p)+"%"}else $("bar").style.display="none"}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ---- peeche ki free services (ek fail ho to dusri apne aap chalegi) ----
+const SIZES={"9:16":[448,768],"16:9":[768,448],"1:1":[640,640]};
+async function uploadTo(api,f){
+ const fd=new FormData();fd.append("files",f);
+ const r=await fetch(api+"/gradio_api/upload",{method:"POST",body:fd});
+ if(!r.ok)throw new Error("upload "+r.status);
+ const j=await r.json();return j[0];
+}
+async function callApi(api,name,data,onTick){
+ const r=await fetch(api+"/gradio_api/call/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data})});
  if(!r.ok)throw new Error("call "+r.status);
  const {event_id}=await r.json();
- const res=await fetch(API+"/gradio_api/call/"+name+"/"+event_id);
- const txt=await res.text();
- let last=null;
- for(const block of txt.split("\n\n")){
-   if(block.includes("event: complete")){const m=block.match(/data: (.*)/s);if(m)last=JSON.parse(m[1])}
-   if(block.includes("event: error")){const m=block.match(/data: (.*)/s);throw new Error(m?m[1]:"error")}
+ const res=await fetch(api+"/gradio_api/call/"+name+"/"+event_id);
+ if(!res.ok||!res.body)throw new Error("stream "+res.status);
+ const reader=res.body.getReader(),dec=new TextDecoder();
+ let buf="",ev=null;
+ const t0=Date.now();
+ while(true){
+  const {done,value}=await reader.read();
+  if(done)break;
+  buf+=dec.decode(value,{stream:true});
+  let i;
+  while((i=buf.indexOf("\n"))>=0){
+   const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+   if(line.startsWith("event:"))ev=line.slice(6).trim();
+   else if(line.startsWith("data:")){
+    const payload=line.slice(5).trim();
+    if(onTick)onTick(Math.round((Date.now()-t0)/1000));
+    if(ev==="complete"){try{reader.cancel()}catch(e){}return JSON.parse(payload)}
+    if(ev==="error")throw new Error(payload||"error");
+   }
+  }
  }
- if(!last)throw new Error("no result");
- return last;
+ throw new Error("no result");
 }
-async function makeClip(prompt,seconds,seed,imgPath){
- const durLabel={5:"5s (1 shot)",10:"10s (2 shots)",15:"15s (3 shots)",20:"20s (4 shots)"}[seconds];
- const engine=$("qual").value==="best"?"Cinema 13B (Best Quality — 6.5× larger)":"Fast 2B (Quick Drafts — ~16s/shot)";
- const neg=$("neg").value,asp=getAsp(),cam=getCam();
+function findVideoUrl(out){
+ let found=null;
+ (function walk(o){
+  if(found||!o)return;
+  if(typeof o==="string"){if(/\.(mp4|webm)(\?|$)/i.test(o))found=o;return}
+  if(Array.isArray(o)){o.forEach(walk);return}
+  if(typeof o==="object"){if(o.url&&/\.(mp4|webm)/i.test(o.url)){found=o.url;return}Object.values(o).forEach(walk)}
+ })(out);
+ return found;
+}
+// Service 1: LTX (text + image, 5s tak ek clip)
+async function svcLTX(o){
+ const api="https://lightricks-ltx-video-distilled.hf.space";
+ const [w,h]=SIZES[o.asp];
+ const sec=Math.min(5,o.seconds);
+ let img=null;
+ if(o.imgFile)img=await uploadTo(api,o.imgFile);
+ const name=img?"image_to_video":"text_to_video";
+ const data=[o.prompt,o.neg,img?{path:img,meta:{_type:"gradio.FileData"}}:null,null,h,w,img?"image-to-video":"text-to-video",sec,9,o.seed,false,1,o.best];
+ const out=await callApi(api,name,data,o.onTick);
+ const url=findVideoUrl(out);
+ if(!url)throw new Error("video nahi mila");
+ return url;
+}
+// Service 2: Aether (text + image, 15s tak ek clip)
+async function svcAether(o){
+ const api="https://rithy1331-aether-video.hf.space";
+ const durLabel={5:"5s (1 shot)",10:"10s (2 shots)",15:"15s (3 shots)",20:"20s (4 shots)"}[Math.min(15,o.seconds)];
+ const aspLabel={"9:16":"9:16 Shorts/TikTok","16:9":"16:9 Landscape","1:1":"1:1 Square"}[o.asp];
+ const engine=o.best?"Cinema 13B (Best Quality — 6.5× larger)":"Fast 2B (Quick Drafts — ~16s/shot)";
  let out;
- if(imgPath){
-   out=await callApi("generate_image_to_video",[{path:imgPath,meta:{_type:"gradio.FileData"}},prompt,neg,durLabel,asp,engine,true,cam,"Auto",false,false,seed,8,1.0]);
+ if(o.imgFile){
+  const img=await uploadTo(api,o.imgFile);
+  out=await callApi(api,"generate_image_to_video",[{path:img,meta:{_type:"gradio.FileData"}},o.prompt,o.neg,durLabel,aspLabel,engine,true,"Auto","Auto",false,false,o.seed,8,1.0],o.onTick);
  }else{
-   out=await callApi("generate_text_to_video",[prompt,neg,durLabel,"Continuous (Multi-Frame Overlap Chaining)",asp,engine,true,cam,"Auto",false,false,seed,8,1.0]);
+  out=await callApi(api,"generate_text_to_video",[o.prompt,o.neg,durLabel,"Continuous (Multi-Frame Overlap Chaining)",aspLabel,engine,true,"Auto","Auto",false,false,o.seed,8,1.0],o.onTick);
  }
- const v=out.find(o=>o&&o.url);
- if(!v)throw new Error("video nahi mila");
- return v.url;
+ const url=findVideoUrl(out);
+ if(!url)throw new Error("video nahi mila");
+ return url;
+}
+// Service 3: Wan (sirf photo se)
+async function svcWan(o){
+ if(!o.imgFile)throw new Error("photo chahiye");
+ const api="https://multimodalart-wan2-1-fast.hf.space";
+ const [w,h]=SIZES[o.asp];
+ const img=await uploadTo(api,o.imgFile);
+ const out=await callApi(api,"generate_video",[{path:img,meta:{_type:"gradio.FileData"}},o.prompt,h,w,o.neg,Math.min(5,o.seconds),1.0,4,o.seed,false],o.onTick);
+ const url=findVideoUrl(out);
+ if(!url)throw new Error("video nahi mila");
+ return url;
+}
+const SERVICES=[svcLTX,svcAether,svcWan];
+async function makeClip(o){
+ let lastErr=null;
+ for(let round=0;round<3;round++){
+  for(const svc of SERVICES){
+   try{return await svc(o)}catch(e){console.warn(svc.name,e);lastErr=e}
+  }
+  if(round<2){status("थोड़ी भीड़ है, फिर कोशिश कर रहा हूँ… पेज बंद मत करो");await sleep(20000)}
+ }
+ throw lastErr||new Error("fail");
 }
 function speak(text){
  try{const u=new SpeechSynthesisUtterance(text);u.lang=$("voice").value==="hi"?"hi-IN":"en-IN";u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
 }
 async function joinWithAudio(urls){
- // clips ko ek ke baad ek canvas par chalakar ek video record karo; apni audio ho to saath jodo
  const first=document.createElement("video");first.crossOrigin="anonymous";first.src=urls[0];first.muted=true;
  await new Promise((res,rej)=>{first.onloadedmetadata=res;first.onerror=rej});
  const W=first.videoWidth||448,H=first.videoHeight||768;
@@ -174,12 +243,12 @@ async function joinWithAudio(urls){
  const stream=cv.captureStream(24);
  let actx=null;
  if(audioFile){
-   actx=new (window.AudioContext||window.webkitAudioContext)();
-   const buf=await actx.decodeAudioData(await audioFile.arrayBuffer());
-   const src=actx.createBufferSource();src.buffer=buf;src.loop=true;
-   const dest=actx.createMediaStreamDestination();src.connect(dest);
-   dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
-   src.start();
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  const buf=await actx.decodeAudioData(await audioFile.arrayBuffer());
+  const src=actx.createBufferSource();src.buffer=buf;src.loop=true;
+  const dest=actx.createMediaStreamDestination();src.connect(dest);
+  dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  src.start();
  }
  const mime=MediaRecorder.isTypeSupported("video/mp4")?"video/mp4":"video/webm";
  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000});
@@ -187,13 +256,13 @@ async function joinWithAudio(urls){
  const done=new Promise(r=>rec.onstop=r);
  rec.start(500);
  for(const u of urls){
-   const v=document.createElement("video");v.crossOrigin="anonymous";v.src=u;v.muted=true;v.playsInline=true;
-   await new Promise((res,rej)=>{v.oncanplay=res;v.onerror=rej});
-   await v.play();
-   await new Promise(res=>{
-     const draw=()=>{ctx.drawImage(v,0,0,W,H);if(!v.ended)requestAnimationFrame(draw);else res()};
-     draw();v.onended=res;
-   });
+  const v=document.createElement("video");v.crossOrigin="anonymous";v.src=u;v.muted=true;v.playsInline=true;
+  await new Promise((res,rej)=>{v.oncanplay=res;v.onerror=rej});
+  await v.play();
+  await new Promise(res=>{
+   const draw=()=>{ctx.drawImage(v,0,0,W,H);if(!v.ended)requestAnimationFrame(draw);else res()};
+   draw();v.onended=res;
+  });
  }
  rec.stop();await done;
  if(actx)actx.close();
@@ -203,37 +272,51 @@ $("gen").onclick=async()=>{
  const p=$("prompt").value.trim();
  if(!p){status("पहले लिखो कि वीडियो में क्या होगा");return}
  $("gen").disabled=true;$("out").style.display="none";
+ const t0=Date.now();
+ const timer=setInterval(()=>{
+  const s=Math.round((Date.now()-t0)/1000);
+  const el=$("status");
+  if(el.dataset.base)el.textContent=el.dataset.base+" ("+s+" सेकंड)";
+ },1000);
+ const setBase=t=>{$("status").dataset.base=t;status(t)};
  try{
   const total=parseInt(getDur());
   const seedVal=$("seed").value?parseInt($("seed").value):Math.floor(Math.random()*100000);
-  let imgPath=null;
-  if(images.length){status("फोटो भेज रहा हूँ…",5);imgPath=await uploadImage(images[0])}
-  const full=p+". "+getStyle()+($("lip").checked?". The character speaks the dialogue, mouth moving in sync":"");
-  // lambe video ke liye hisso me banao, phir jodo
+  const cam=getCam();
+  const full=p+". "+getStyle()+(cam?". "+cam:"")+($("lip").checked?". The character speaks the dialogue, mouth moving in sync":"")+". No text, no watermark.";
+  // lambe video ke liye 5-5 second ke hisse, phir jodkar ek video
   const parts=[];let left=total;
-  while(left>0){const s=left>=15?15:left;parts.push(s);left-=s}
+  while(left>0){const s=Math.min(5,left);parts.push(s);left-=s}
   const urls=[];
   for(let i=0;i<parts.length;i++){
-    status("वीडियो बन रहा है… "+(parts.length>1?("हिस्सा "+(i+1)+"/"+parts.length+" — "):"")+"थोड़ा समय लगेगा, पेज बंद मत करो",10+Math.round(75*i/parts.length));
-    urls.push(await makeClip(full,parts[i],seedVal+i,imgPath));
+   setBase("🎬 वीडियो बन रहा है… "+(parts.length>1?("हिस्सा "+(i+1)+"/"+parts.length+" — "):"")+"पेज बंद मत करो");
+   status($("status").dataset.base,8+Math.round(80*i/parts.length));
+   urls.push(await makeClip({
+    prompt:full,neg:$("neg").value,seconds:parts[i],asp:getAsp(),
+    seed:seedVal+i,imgFile:images.length?images[0]:null,best:$("qual").value==="best",
+    onTick:()=>status($("status").textContent,8+Math.round(80*(i+0.5)/parts.length))
+   }));
   }
   let finalUrl=urls[0],ext="mp4";
   if(urls.length>1||audioFile){
-    status("वीडियो जोड़ रहा हूँ…",90);
-    const j=await joinWithAudio(urls);
-    finalUrl=URL.createObjectURL(j.blob);ext=j.ext;
+   setBase("वीडियो जोड़ रहा हूँ…");status($("status").dataset.base,92);
+   const j=await joinWithAudio(urls);
+   finalUrl=URL.createObjectURL(j.blob);ext=j.ext;
   }
   const vid=$("vid");vid.src=finalUrl;
   const dl=$("dl");dl.href=finalUrl;dl.download="pankaj-video."+ext;
   $("out").style.display="block";
-  status("✅ वीडियो तैयार है!",100);
+  delete $("status").dataset.base;
+  status("✅ वीडियो तैयार है! नीचे चलाकर देखो और डाउनलोड करो।",100);
   const d=$("dialogue").value.trim();
   if(d&&!audioFile){vid.onplay=()=>speak(d)}
   $("out").scrollIntoView({behavior:"smooth"});
  }catch(e){
   console.error(e);
-  status("अभी वीडियो नहीं बन पाया। थोड़ी देर बाद फिर कोशिश करो, या छोटा समय चुनकर देखो।");
+  delete $("status").dataset.base;
+  status("अभी भीड़ ज़्यादा है, वीडियो नहीं बन पाया। 2-3 मिनट बाद फिर \"वीडियो बनाओ\" दबाओ, या 5 सेकंड चुनकर देखो — वह सबसे जल्दी बनता है।");
  }
+ clearInterval(timer);
  $("gen").disabled=false;
 };
 </script>
