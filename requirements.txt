@@ -1,0 +1,5 @@
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+# Optional, free Hindi dialogue voice (no API key):
+# edge-tts>=6.1
