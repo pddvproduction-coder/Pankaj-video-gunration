@@ -287,16 +287,20 @@ $("gen").onclick=async()=>{
   // lambe video ke liye 5-5 second ke hisse, phir jodkar ek video
   const parts=[];let left=total;
   while(left>0){const s=Math.min(5,left);parts.push(s);left-=s}
-  const urls=[];
-  for(let i=0;i<parts.length;i++){
-   setBase("🎬 वीडियो बन रहा है… "+(parts.length>1?("हिस्सा "+(i+1)+"/"+parts.length+" — "):"")+"पेज बंद मत करो");
-   status($("status").dataset.base,8+Math.round(80*i/parts.length));
-   urls.push(await makeClip({
-    prompt:full,neg:$("neg").value,seconds:parts[i],asp:getAsp(),
-    seed:seedVal+i,imgFile:images.length?images[0]:null,best:$("qual").value==="best",
-    onTick:()=>status($("status").textContent,8+Math.round(80*(i+0.5)/parts.length))
-   }));
-  }
+  // saare hisse ek saath banao — isse lamba video bhi jaldi banta hai
+  setBase("🎬 वीडियो बन रहा है… "+(parts.length>1?(parts.length+" हिस्से एक साथ — "):"")+"पेज बंद मत करो");
+  status($("status").dataset.base,10);
+  let doneParts=0;
+  const urls=await Promise.all(parts.map((sec,i)=>makeClip({
+   prompt:full,neg:$("neg").value,seconds:sec,asp:getAsp(),
+   seed:seedVal+i,imgFile:images.length?images[0]:null,best:$("qual").value==="best",
+   onTick:()=>{}
+  }).then(u=>{
+   doneParts++;
+   setBase("🎬 वीडियो बन रहा है… "+doneParts+"/"+parts.length+" हिस्से तैयार — पेज बंद मत करो");
+   status($("status").dataset.base,10+Math.round(78*doneParts/parts.length));
+   return u;
+  })));
   let finalUrl=urls[0],ext="mp4";
   if(urls.length>1||audioFile){
    setBase("वीडियो जोड़ रहा हूँ…");status($("status").dataset.base,92);
